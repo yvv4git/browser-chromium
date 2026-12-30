@@ -5,7 +5,7 @@ basic interactions:
 
 - prints the page title and URL
 - prints the size of the page HTML
-- saves a screenshot to a PNG file
+- saves a screenshot to `output/check.png` next to the example source
 
 ## Usage
 
@@ -45,7 +45,7 @@ go run ./check -addr http://localhost:9222 -scroll https://www.wikipedia.org
 | Flag      | Default                 | Description                            |
 | --------- | ----------------------- | -------------------------------------- |
 | `-addr`   | `http://localhost:9222` | CDP endpoint of the Chromium container |
-| `-output` | `check.png`             | Screenshot output file                 |
+| `-output` | `check.png`             | Screenshot file inside `output/`       |
 | `-proxy`  | empty                   | Proxy URL: `socks5://host:1080`        |
 | `-scroll` | `false`                 | Scroll to bottom before screenshot     |
 | `-full`   | `true`                  | Capture full page (`false` = viewport) |

@@ -11,10 +11,13 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
+	"runtime"
 	"time"
 
 	"github.com/go-rod/rod/lib/proto"
@@ -25,7 +28,7 @@ import (
 
 func main() {
 	addr := flag.String("addr", "http://localhost:9222", "CDP endpoint of the Chromium container")
-	output := flag.String("output", "check.png", "screenshot output file")
+	output := flag.String("output", "check.png", "screenshot output file (relative to examples/check/output/)")
 	proxy := flag.String("proxy", "", "proxy URL (socks5://, socks5h:// or http://), empty = direct")
 	scroll := flag.Bool("scroll", false, "scroll to the bottom before capturing the screenshot")
 	full := flag.Bool("full", true, "capture the full page (-full=false: viewport only)")
@@ -37,6 +40,14 @@ func main() {
 		os.Exit(2)
 	}
 	target := flag.Arg(0)
+
+	shotPath, err := resolveOutputPath(*output)
+	if err != nil {
+		log.Fatalf("output path: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(shotPath), 0755); err != nil {
+		log.Fatalf("create output dir: %v", err)
+	}
 
 	browser := cdp.Connect(*addr)
 
@@ -109,11 +120,22 @@ func main() {
 		if err != nil {
 			log.Fatalf("screenshot: %v", err)
 		}
-		if err := utils.OutputFile(*output, data); err != nil {
-			log.Fatalf("write %s: %v", *output, err)
+		if err := utils.OutputFile(shotPath, data); err != nil {
+			log.Fatalf("write %s: %v", shotPath, err)
 		}
 	} else {
-		page.MustScreenshot(*output)
+		page.MustScreenshot(shotPath)
 	}
-	fmt.Printf("screenshot saved: %s\n", *output)
+	fmt.Printf("screenshot saved: %s\n", shotPath)
+}
+
+func resolveOutputPath(name string) (string, error) {
+	if filepath.IsAbs(name) {
+		return name, nil
+	}
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		return "", errors.New("locate source file")
+	}
+	return filepath.Join(filepath.Dir(file), "output", name), nil
 }
