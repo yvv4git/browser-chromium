@@ -47,5 +47,6 @@ go run ./check -addr http://localhost:9222 -scroll https://www.wikipedia.org
 | `-output` | `check.png`             | Screenshot output file                 |
 | `-proxy`  | empty                   | Proxy URL: `socks5://host:1080`        |
 | `-scroll` | `false`                 | Scroll to bottom, full-page screenshot |
+| `-wait`   | `10`                    | Seconds to wait after page load        |
 
 Run `go run ./check -h` for the full list.

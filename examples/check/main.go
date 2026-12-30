@@ -7,6 +7,7 @@
 // go run ./check -addr http://localhost:9222 -output wikipedia.png https://example.com
 // go run ./check -addr http://localhost:9222 -proxy socks5://host.docker.internal:2443 https://pixelscan.net/bot-check
 // go run ./check -addr http://localhost:9222 -proxy socks5://host.docker.internal:2443 https://www.browserscan.net/ru
+// go run ./check -addr http://localhost:9222 -proxy socks5://host.docker.internal:2443 https://fingerprint-scan.com
 package main
 
 import (
@@ -27,6 +28,7 @@ func main() {
 	output := flag.String("output", "check.png", "screenshot output file")
 	proxy := flag.String("proxy", "", "proxy URL (socks5://, socks5h:// or http://), empty = direct")
 	scroll := flag.Bool("scroll", false, "scroll to the bottom before capturing a full-page screenshot")
+	wait := flag.Int("wait", 10, "seconds to wait after the page is loaded")
 	flag.Parse()
 
 	if flag.NArg() == 0 {
@@ -56,6 +58,9 @@ func main() {
 	defer page.MustClose()
 
 	page.MustWaitStable()
+
+	log.Printf("page loaded, waiting %d seconds", *wait)
+	time.Sleep(time.Duration(*wait) * time.Second)
 
 	info := page.MustInfo()
 	fmt.Printf("title: %s\n", info.Title)
