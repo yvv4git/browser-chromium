@@ -5,6 +5,7 @@
 //
 //	go run ./check -addr http://localhost:9222 https://www.wikipedia.org
 //	go run ./check -addr http://localhost:9222 -output wikipedia.png https://example.com
+//	go run ./check -addr http://localhost:9222 -proxy socks5://host.docker.internal:2443 https://pixelscan.net/bot-check
 package main
 
 import (
@@ -13,12 +14,15 @@ import (
 	"log"
 	"os"
 
+	"github.com/go-rod/rod/lib/proto"
+
 	"github.com/yvv4git/browser-chromium/examples/internal/cdp"
 )
 
 func main() {
 	addr := flag.String("addr", "http://localhost:9222", "CDP endpoint of the Chromium container")
 	output := flag.String("output", "check.png", "screenshot output file")
+	proxy := flag.String("proxy", "", "proxy URL (socks5://, socks5h:// or http://), empty = direct")
 	flag.Parse()
 
 	if flag.NArg() == 0 {
@@ -28,6 +32,21 @@ func main() {
 	target := flag.Arg(0)
 
 	browser := cdp.Connect(*addr)
+
+	if *proxy != "" {
+		id, err := proto.TargetCreateBrowserContext{ProxyServer: *proxy}.Call(browser)
+		if err != nil {
+			log.Fatalf("create browser context: %v", err)
+		}
+		defer func() {
+			_ = proto.TargetDisposeBrowserContext{BrowserContextID: id.BrowserContextID}.Call(browser)
+		}()
+
+		incognito := *browser
+		incognito.BrowserContextID = id.BrowserContextID
+		browser = &incognito
+		log.Printf("proxy: %s", *proxy)
+	}
 
 	page := browser.MustPage(target).MustWaitLoad()
 	defer page.MustClose()

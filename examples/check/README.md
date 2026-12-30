@@ -27,11 +27,18 @@ With a custom screenshot path:
 go run ./check -addr http://localhost:9222 -output wikipedia.png https://example.com
 ```
 
+Through a SOCKS5 proxy:
+
+```bash
+go run ./check -addr http://localhost:9222 -proxy socks5://localhost:1080 https://example.com
+```
+
 ## Flags
 
 | Flag      | Default                 | Description                            |
 | --------- | ----------------------- | -------------------------------------- |
 | `-addr`   | `http://localhost:9222` | CDP endpoint of the Chromium container |
 | `-output` | `check.png`             | Screenshot output file                 |
+| `-proxy`  | empty                   | Proxy URL: `socks5://host:1080`        |
 
 Run `go run ./check -h` for the full list.
