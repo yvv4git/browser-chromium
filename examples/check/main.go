@@ -26,12 +26,78 @@ import (
 	"github.com/yvv4git/browser-chromium/examples/internal/cdp"
 )
 
+const stealthScript = `
+delete Navigator.prototype.webdriver;
+
+const pluginData = [
+  ['Chrome PDF Plugin', 'internal-pdf-viewer', 'Portable Document Format', 'application/x-google-chrome-pdf', 'pdf'],
+  ['Chrome PDF Viewer', 'mhjfbmdgcfjbbpaeojofohoefgiehjai', '', 'application/pdf', 'pdf'],
+  ['Chromium PDF Plugin', 'internal-pdf-viewer', 'Portable Document Format', 'application/x-google-chrome-pdf', 'pdf'],
+  ['Chromium PDF Viewer', 'mhjfbmdgcfjbbpaeojofohoefgiehjai', '', 'application/pdf', 'pdf'],
+  ['Native Client', 'internal-nacl-plugin', '', 'application/x-nacl', 'nexe'],
+];
+
+const mimeObjs = [];
+const pluginObjs = pluginData.map(([name, filename, description, type, suffixes]) => {
+  const mime = Object.create(MimeType.prototype);
+  Object.defineProperties(mime, {
+    type: { value: type },
+    description: { value: description },
+    suffixes: { value: suffixes },
+    enabledPlugin: { get: () => plugin },
+  });
+  mimeObjs.push(mime);
+  const plugin = Object.create(Plugin.prototype);
+  Object.defineProperties(plugin, {
+    name: { value: name },
+    filename: { value: filename },
+    description: { value: description },
+    length: { value: 1 },
+    item: { value: (i) => (i === 0 ? mime : null) },
+    namedItem: { value: (n) => (n === type ? mime : null) },
+    0: { value: mime },
+  });
+  return plugin;
+});
+
+const plugins = Object.create(PluginArray.prototype);
+Object.defineProperties(plugins, {
+  length: { value: pluginObjs.length },
+  item: { value: (i) => pluginObjs[i] ?? null },
+  namedItem: { value: (n) => pluginObjs.find((p) => p.name === n) ?? null },
+  refresh: { value: () => {} },
+});
+pluginObjs.forEach((p, i) => Object.defineProperty(plugins, i, { value: p }));
+
+const mimeTypes = Object.create(MimeTypeArray.prototype);
+Object.defineProperties(mimeTypes, {
+  length: { value: mimeObjs.length },
+  item: { value: (i) => mimeObjs[i] ?? null },
+  namedItem: { value: (n) => mimeObjs.find((m) => m.type === n) ?? null },
+});
+mimeObjs.forEach((m, i) => Object.defineProperty(mimeTypes, i, { value: m }));
+
+Object.defineProperty(Navigator.prototype, 'plugins', {
+  configurable: true,
+  enumerable: true,
+  writable: false,
+  value: plugins,
+});
+Object.defineProperty(Navigator.prototype, 'mimeTypes', {
+  configurable: true,
+  enumerable: true,
+  writable: false,
+  value: mimeTypes,
+});
+`
+
 func main() {
 	addr := flag.String("addr", "http://localhost:9222", "CDP endpoint of the Chromium container")
 	output := flag.String("output", "check.png", "screenshot output file (relative to examples/check/output/)")
 	proxy := flag.String("proxy", "", "proxy URL (socks5://, socks5h:// or http://), empty = direct")
 	scroll := flag.Bool("scroll", false, "scroll to the bottom before capturing the screenshot")
 	full := flag.Bool("full", true, "capture the full page (-full=false: viewport only)")
+	stealth := flag.Bool("stealth", true, "mask navigator.webdriver and plugins (-stealth=false: disable)")
 	wait := flag.Int("wait", 10, "seconds to wait after the page is loaded")
 	flag.Parse()
 
@@ -66,8 +132,13 @@ func main() {
 		log.Printf("proxy: %s", *proxy)
 	}
 
-	page := browser.MustPage(target).MustWaitLoad()
+	page := browser.MustPage()
 	defer page.MustClose()
+
+	if *stealth {
+		page.MustEvalOnNewDocument(stealthScript)
+	}
+	page.MustNavigate(target).MustWaitLoad()
 
 	_ = page.WaitStable(500 * time.Millisecond)
 
