@@ -41,11 +41,11 @@ func main() {
 	}
 	target := flag.Arg(0)
 
-	shotPath, err := resolveOutputPath(*output)
+	outputDir, shotPath, err := resolveOutputPaths(*output)
 	if err != nil {
 		log.Fatalf("output path: %v", err)
 	}
-	if err := os.MkdirAll(filepath.Dir(shotPath), 0755); err != nil {
+	if err := os.MkdirAll(outputDir, 0755); err != nil {
 		log.Fatalf("create output dir: %v", err)
 	}
 
@@ -83,6 +83,12 @@ func main() {
 		log.Fatalf("html: %v", err)
 	}
 	fmt.Printf("html:  %d bytes\n", len(html))
+
+	htmlPath := filepath.Join(outputDir, "page.html")
+	if err := os.WriteFile(htmlPath, []byte(html), 0644); err != nil {
+		log.Fatalf("write %s: %v", htmlPath, err)
+	}
+	fmt.Printf("html saved:  %s\n", htmlPath)
 
 	if *scroll {
 		_, err := page.Eval(`() => {
@@ -129,13 +135,14 @@ func main() {
 	fmt.Printf("screenshot saved: %s\n", shotPath)
 }
 
-func resolveOutputPath(name string) (string, error) {
+func resolveOutputPaths(name string) (string, string, error) {
 	if filepath.IsAbs(name) {
-		return name, nil
+		return filepath.Dir(name), name, nil
 	}
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
-		return "", errors.New("locate source file")
+		return "", "", errors.New("locate source file")
 	}
-	return filepath.Join(filepath.Dir(file), "output", name), nil
+	dir := filepath.Join(filepath.Dir(file), "output")
+	return dir, filepath.Join(dir, name), nil
 }

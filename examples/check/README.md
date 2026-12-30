@@ -6,6 +6,7 @@ basic interactions:
 - prints the page title and URL
 - prints the size of the page HTML
 - saves a screenshot to `output/check.png` next to the example source
+- saves the page HTML to `output/page.html`
 
 ## Usage
 
