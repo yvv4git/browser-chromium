@@ -30,7 +30,13 @@ go run ./check -addr http://localhost:9222 -output wikipedia.png https://example
 Through a SOCKS5 proxy:
 
 ```bash
-go run ./check -addr http://localhost:9222 -proxy socks5://localhost:1080 https://example.com
+go run ./check -addr http://localhost:9222 -proxy socks5://host.docker.internal:1080 https://example.com
+```
+
+Scroll to the bottom and capture the full page:
+
+```bash
+go run ./check -addr http://localhost:9222 -scroll https://www.wikipedia.org
 ```
 
 ## Flags
@@ -40,5 +46,6 @@ go run ./check -addr http://localhost:9222 -proxy socks5://localhost:1080 https:
 | `-addr`   | `http://localhost:9222` | CDP endpoint of the Chromium container |
 | `-output` | `check.png`             | Screenshot output file                 |
 | `-proxy`  | empty                   | Proxy URL: `socks5://host:1080`        |
+| `-scroll` | `false`                 | Scroll to bottom, full-page screenshot |
 
 Run `go run ./check -h` for the full list.

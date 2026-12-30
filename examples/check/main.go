@@ -3,9 +3,10 @@
 //
 // The container must be running first (make compose-up).
 //
-//	go run ./check -addr http://localhost:9222 https://www.wikipedia.org
-//	go run ./check -addr http://localhost:9222 -output wikipedia.png https://example.com
-//	go run ./check -addr http://localhost:9222 -proxy socks5://host.docker.internal:2443 https://pixelscan.net/bot-check
+// go run ./check -addr http://localhost:9222 https://www.wikipedia.org
+// go run ./check -addr http://localhost:9222 -output wikipedia.png https://example.com
+// go run ./check -addr http://localhost:9222 -proxy socks5://host.docker.internal:2443 https://pixelscan.net/bot-check
+// go run ./check -addr http://localhost:9222 -proxy socks5://host.docker.internal:2443 https://www.browserscan.net/ru
 package main
 
 import (
@@ -13,8 +14,10 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"time"
 
 	"github.com/go-rod/rod/lib/proto"
+	"github.com/go-rod/rod/lib/utils"
 
 	"github.com/yvv4git/browser-chromium/examples/internal/cdp"
 )
@@ -23,6 +26,7 @@ func main() {
 	addr := flag.String("addr", "http://localhost:9222", "CDP endpoint of the Chromium container")
 	output := flag.String("output", "check.png", "screenshot output file")
 	proxy := flag.String("proxy", "", "proxy URL (socks5://, socks5h:// or http://), empty = direct")
+	scroll := flag.Bool("scroll", false, "scroll to the bottom before capturing a full-page screenshot")
 	flag.Parse()
 
 	if flag.NArg() == 0 {
@@ -63,6 +67,32 @@ func main() {
 	}
 	fmt.Printf("html:  %d bytes\n", len(html))
 
-	page.MustScreenshot(*output)
+	if *scroll {
+		for range 50 {
+			res, err := page.Eval(`() => {
+				const before = window.scrollY
+				window.scrollBy(0, window.innerHeight)
+				return window.scrollY > before
+			}`)
+			if err != nil {
+				log.Fatalf("scroll: %v", err)
+			}
+			moved, _ := res.Value.Val().(bool)
+			if !moved {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		page.MustWaitStable()
+		data, err := page.Screenshot(true, nil)
+		if err != nil {
+			log.Fatalf("screenshot: %v", err)
+		}
+		if err := utils.OutputFile(*output, data); err != nil {
+			log.Fatalf("write %s: %v", *output, err)
+		}
+	} else {
+		page.MustScreenshot(*output)
+	}
 	fmt.Printf("screenshot saved: %s\n", *output)
 }
