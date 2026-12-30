@@ -27,7 +27,8 @@ func main() {
 	addr := flag.String("addr", "http://localhost:9222", "CDP endpoint of the Chromium container")
 	output := flag.String("output", "check.png", "screenshot output file")
 	proxy := flag.String("proxy", "", "proxy URL (socks5://, socks5h:// or http://), empty = direct")
-	scroll := flag.Bool("scroll", false, "scroll to the bottom before capturing a full-page screenshot")
+	scroll := flag.Bool("scroll", false, "scroll to the bottom before capturing the screenshot")
+	full := flag.Bool("full", true, "capture the full page (-full=false: viewport only)")
 	wait := flag.Int("wait", 10, "seconds to wait after the page is loaded")
 	flag.Parse()
 
@@ -57,7 +58,7 @@ func main() {
 	page := browser.MustPage(target).MustWaitLoad()
 	defer page.MustClose()
 
-	page.MustWaitStable()
+	_ = page.WaitStable(500 * time.Millisecond)
 
 	log.Printf("page loaded, waiting %d seconds", *wait)
 	time.Sleep(time.Duration(*wait) * time.Second)
@@ -73,22 +74,37 @@ func main() {
 	fmt.Printf("html:  %d bytes\n", len(html))
 
 	if *scroll {
+		_, err := page.Eval(`() => {
+			document.documentElement.style.scrollBehavior = "auto"
+			document.body.style.scrollBehavior = "auto"
+		}`)
+		if err != nil {
+			log.Fatalf("scroll setup: %v", err)
+		}
 		for range 50 {
 			res, err := page.Eval(`() => {
 				const before = window.scrollY
-				window.scrollBy(0, window.innerHeight)
-				return window.scrollY > before
+				window.scrollTo(0, before + window.innerHeight)
+				return {
+					moved: window.scrollY > before,
+					done: window.scrollY + window.innerHeight >= document.documentElement.scrollHeight
+				}
 			}`)
 			if err != nil {
 				log.Fatalf("scroll: %v", err)
 			}
-			moved, _ := res.Value.Val().(bool)
-			if !moved {
+			state, _ := res.Value.Val().(map[string]interface{})
+			moved, _ := state["moved"].(bool)
+			done, _ := state["done"].(bool)
+			if !moved || done {
 				break
 			}
 			time.Sleep(100 * time.Millisecond)
 		}
-		page.MustWaitStable()
+		_ = page.WaitStable(500 * time.Millisecond)
+	}
+
+	if *full {
 		data, err := page.Screenshot(true, nil)
 		if err != nil {
 			log.Fatalf("screenshot: %v", err)

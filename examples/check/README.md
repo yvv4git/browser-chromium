@@ -33,7 +33,8 @@ Through a SOCKS5 proxy:
 go run ./check -addr http://localhost:9222 -proxy socks5://host.docker.internal:1080 https://example.com
 ```
 
-Scroll to the bottom and capture the full page:
+The screenshot captures the full page by default. Scroll to the bottom first to
+trigger lazy-loaded content:
 
 ```bash
 go run ./check -addr http://localhost:9222 -scroll https://www.wikipedia.org
@@ -46,7 +47,8 @@ go run ./check -addr http://localhost:9222 -scroll https://www.wikipedia.org
 | `-addr`   | `http://localhost:9222` | CDP endpoint of the Chromium container |
 | `-output` | `check.png`             | Screenshot output file                 |
 | `-proxy`  | empty                   | Proxy URL: `socks5://host:1080`        |
-| `-scroll` | `false`                 | Scroll to bottom, full-page screenshot |
+| `-scroll` | `false`                 | Scroll to bottom before screenshot     |
+| `-full`   | `true`                  | Capture full page (`false` = viewport) |
 | `-wait`   | `10`                    | Seconds to wait after page load        |
 
 Run `go run ./check -h` for the full list.
